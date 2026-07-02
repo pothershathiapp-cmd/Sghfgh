@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>বেস্ট চ্যাটিং অ্যাপ</title>
+    <!-- Tailwind CSS ডিজাইনের জন্য -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        #messages-container::-webkit-scrollbar { width: 5px; }
+        #messages-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-100 h-screen flex flex-col overflow-hidden font-sans select-none">
+
+    <!-- ১. ডিভাইস লক ও নাম রেজিস্ট্রেশন স্ক্রিন -->
+    <div id="login-screen" class="fixed inset-0 bg-teal-800 flex flex-col justify-center items-center z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-11/12 max-w-md text-center border border-gray-100">
+            <h2 class="text-3xl font-extrabold text-teal-800 mb-2">বেস্ট চ্যাটিং অ্যাপ</h2>
+            <p class="text-sm text-gray-500 mb-6">আপনার প্রোফাইল সেট করুন। একবার নাম দিলে এই ফোনেই আইডি লক হয়ে যাবে।</p>
+            
+            <!-- প্রোফাইল ছবি আপলোড প্যানেল -->
+            <div class="mb-5 flex flex-col items-center">
+                <label for="profile-input" class="cursor-pointer group">
+                    <div id="avatar-preview" class="w-28 h-28 bg-slate-50 rounded-full flex flex-col items-center justify-center text-xs text-gray-400 overflow-hidden border-2 border-dashed border-teal-500 group-hover:border-teal-700 transition">
+                        <span class="font-medium text-center px-2">📷 ছবি যুক্ত করুন</span>
+                    </div>
+                </label>
+                <input type="file" id="profile-input" accept="image/*" class="hidden">
+            </div>
+
+            <input type="text" id="username-input" placeholder="আপনার নাম লিখুন..." class="w-full p-3.5 border border-gray-300 rounded-xl mb-5 focus:outline-none focus:ring-2 focus:ring-teal-600 font-medium">
+            <button id="start-btn" class="w-full bg-teal-600 text-white p-3.5 rounded-xl font-bold text-lg hover:bg-teal-700 active:scale-95 transition shadow-md">অ্যাকাউন্ট তৈরি করুন</button>
+        </div>
+    </div>
+
+    <!-- ২. মূল চ্যাট ইন্টারফেস -->
+    <div id="main-app" class="flex flex-1 overflow-hidden hidden">
+        <!-- বাম পাশের অংশ: ইউজার লিস্ট -->
+        <div class="w-full md:w-1/3 bg-white border-r border-slate-200 flex flex-col">
+            <div class="p-4 bg-teal-800 text-white flex items-center justify-between shadow">
+                <div class="flex items-center space-x-3">
+                    <img id="my-avatar" src="" class="w-10 h-10 rounded-full object-cover border-2 border-white hidden">
+                    <h1 id="my-name" class="font-bold text-lg tracking-wide">বেস্ট চ্যাটিং অ্যাপ</h1>
+                </div>
+            </div>
+            <div id="users-list" class="flex-1 overflow-y-auto divide-y divide-slate-100">
+                <div class="p-4 text-center text-sm text-gray-400 italic">ইউজার খোঁজা হচ্ছে...</div>
+            </div>
+        </div>
+
+        <!-- ডান পাশের অংশ: চ্যাট উইন্ডো -->
+        <div id="chat-window" class="hidden md:flex w-full md:w-2/3 flex-col bg-stone-100 relative">
+            <div id="no-chat-selected" class="absolute inset-0 bg-stone-50 flex flex-col justify-center items-center z-10">
+                <span class="text-6xl mb-4">💬</span>
+                <h3 class="text-xl font-bold text-slate-700">বেস্ট চ্যাটিং অ্যাপ</h3>
+                <p class="text-sm text-slate-400 mt-1">যেকোনো ইউজারের ওপর ক্লিক করে চ্যাট বা কল শুরু করুন</p>
+            </div>
+
+            <!-- চ্যাট হেডার -->
+            <div class="p-4 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm z-20">
+                <div class="flex items-center space-x-3">
+                    <img id="chat-with-avatar" src="" class="w-11 h-11 rounded-full object-cover bg-slate-200 hidden">
+                    <div>
+                        <h3 id="chat-with-name" class="font-bold text-slate-800 text-base leading-tight">লোড হচ্ছে...</h3>
+                        <p id="chat-with-status" class="text-xs font-semibold text-gray-400">Offline</p>
+                    </div>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="audio-call-btn" class="hover:bg-slate-100 p-2.5 rounded-full text-xl transition">📞</button>
+                    <button id="video-call-btn" class="hover:bg-slate-100 p-2.5 rounded-full text-xl transition">📹</button>
+                </div>
+            </div>
+
+            <!-- মেসেজ এরিয়া -->
+            <div id="messages-container" class="flex-1 p-4 overflow-y-auto space-y-3.5 bg-slate-50"></div>
+
+            <!-- লাইভ টাইপিং বার -->
+            <div id="typing-indicator" class="px-4 py-1.5 text-xs text-teal-600 font-medium bg-white border-t border-slate-100 italic hidden"></div>
+
+            <!-- ইনপুট প্যানেল -->
+            <div class="p-3.5 bg-white border-t border-slate-200 flex items-center space-x-3 z-20">
+                <label for="media-input" class="cursor-pointer p-2 bg-slate-100 hover:bg-slate-200 rounded-full text-xl transition" title="ফটো বা ভিডিও পাঠান">
+                    📎
+                </label>
+                <input type="file" id="media-input" accept="image/*,video/*" class="hidden">
+                <input type="text" id="message-input" placeholder="মেসেজ টাইপ করুন..." class="flex-1 p-3 bg-slate-100 rounded-full focus:outline-none focus:ring-2 focus:ring-teal-600 font-medium text-sm">
+                <button id="send-btn" class="bg-teal-600 text-white p-3 rounded-full hover:bg-teal-700 shadow transition">🚀</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ৩. ভিডিও কলিং ইন্টারফেস স্ক্রিন -->
+    <div id="call-screen" class="fixed inset-0 bg-slate-950 flex flex-col justify-between p-6 z-50 hidden">
+        <div class="text-white text-center mt-6">
+            <h2 id="call-user-name" class="text-2xl font-bold">ইউজার</h2>
+            <p id="call-status-text" class="text-sm text-teal-400 mt-2 tracking-widest animate-pulse">কল হচ্ছে...</p>
+        </div>
+        <div class="flex-1 flex justify-center items-center relative my-4 bg-slate-900 rounded-2xl overflow-hidden shadow-inner">
+            <video id="remote-video" autoplay playsinline class="w-full h-full object-cover"></video>
+            <video id="local-video" autoplay muted playsinline class="absolute bottom-4 right-4 w-28 h-40 object-cover rounded-xl border-2 border-white shadow-2xl z-30"></video>
+        </div>
+        <div class="flex justify-center mb-6">
+            <button id="end-call-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold px-8 py-3.5 rounded-full shadow-lg transition flex items-center space-x-2">
+                <span>📵</span> <span>কল কেটে দিন</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ফায়ারবেস স্ক্রিপ্ট মডিউল -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getDatabase, ref, set, onValue, onDisconnect } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBzPB54UFETqwp44RLLG7OCieuBrcLrED8",
+            authDomain: "business-mart-ce95b.firebaseapp.com",
+            databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+            projectId: "business-mart-ce95b",
+            storageBucket: "business-mart-ce95b.firebasestorage.app",
+            messagingSenderId: "170861890839",
+            appId: "1:170861890839:web:0c08c0c7eff0866f533b52",
+            measurementId: "G-R85X333BEJ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const rtdb = getDatabase(app);
+        const storage = getStorage(app);
+
+        let myUID = localStorage.getItem("mart_uid");
+        let myName = localStorage.getItem("mart_name");
+        let myPhoto = localStorage.getItem("mart_photo") || "";
+        let activeChatUserId = null;
+        let currentRoomId = null;
+
+        // অটো-লগইন ফিক্স
+        window.addEventListener("DOMContentLoaded", () => {
+            if (myUID && myName) {
+                showMainApp();
+            }
+        });
+
+        // ইমেজ সিলেক্ট প্রিভিউ
+        document.getElementById("profile-input").addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    document.getElementById("avatar-preview").innerHTML = `<img src="${ev.target.result}" class="w-full h-full object-cover rounded-full">`;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // অ্যাকাউন্ট তৈরির মেইন বাটন অ্যাকশন (লুপ ব্রেকার লজিক সহ)
+        document.getElementById("start-btn").addEventListener("click", async () => {
+            const nameInput = document.getElementById("username-input").value.trim();
+            const file = document.getElementById("profile-input").files[0];
+
+            if (!nameInput) return alert("দয়া করে আপনার নাম লিখুন!");
+
+            // ইনস্ট্যান্ট ইউজার আইডি জেনারেট
+            myUID = "user_" + Math.random().toString(36).substring(2, 11);
+            myName = nameInput;
+            myPhoto = ""; 
+
+            // বাটন ডিজেবল করে টেক্সট চেঞ্জ করা যাতে ডাবল ক্লিক না হয়
+            document.getElementById("start-btn").innerText = "অ্যাকাউন্ট তৈরি হচ্ছে...";
+            document.getElementById("start-btn").disabled = true;
+
+            if (file) {
+                try {
+                    const fileRef = sRef(storage, `profiles/${myUID}`);
+                    const snapshot = await uploadBytes(fileRef, file);
+                    myPhoto = await getDownloadURL(snapshot.ref);
+                } catch (e) { 
+                    console.error("ফটো আপলোডে সমস্যা, ডিফল্ট রাখা হচ্ছে:", e); 
+                }
+            }
+
+            localStorage.setItem("mart_uid", myUID);
+            localStorage.setItem("mart_name", myName);
+            localStorage.setItem("mart_photo", myPhoto);
+
+            try {
+                await setDoc(doc(db, "users", myUID), {
+                    uid: myUID,
+                    name: myName,
+                    photo: myPhoto,
+                    status: "online"
+                });
+                showMainApp();
+            } catch (error) {
+                alert("ফায়ারবেস কানেকশন সমস্যা! আবার চেষ্টা করুন।");
+                document.getElementById("start-btn").innerText = "অ্যাকাউন্ট তৈরি করুন";
+                document.getElementById("start-btn").disabled = false;
+            }
+        });
+
+        function showMainApp() {
+            document.getElementById("login-screen").classList.add("hidden");
+            document.getElementById("main-app").classList.remove("hidden");
+            
+            document.getElementById("my-name").innerText = myName;
+            if (myPhoto) {
+                const av = document.getElementById("my-avatar");
+                av.src = myPhoto;
+                av.classList.remove("hidden");
+            }
+            manageOnlinePresence();
+            loadUsersList();
+        }
+
+        // অনলাইন/অফলাইন রিয়েল-টাইম ট্র্যাকিং
+        function manageOnlinePresence() {
+            const myStatusRef = ref(rtdb, `status/${myUID}`);
+            const connectedRef = ref(rtdb, ".info/connected");
+
+            onValue(connectedRef, (snapshot) => {
+                if (snapshot.val() === false) return;
+                onDisconnect(myStatusRef).set({ status: "offline" }).then(() => {
+                    set(myStatusRef, { status: "online", name: myName, photo: myPhoto });
+                });
+            });
+        }
+
+        // রিয়েল-টাইম ইউজার ডিরেক্টরি লোড
+        function loadUsersList() {
+            onSnapshot(collection(db, "users"), (snapshot) => {
+                const listDiv = document.getElementById("users-list");
+                listDiv.innerHTML = "";
+
+                snapshot.forEach((docSnap) => {
+                    const user = docSnap.data();
+                    if (user.uid === myUID) return;
+
+                    const userRow = document.createElement("div");
+                    userRow.className = "p-3.5 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition border-b border-slate-100";
+                    userRow.innerHTML = `
+                        <div class="flex items-center space-x-3">
+                            <img src="${user.photo || 'https://via.placeholder.com/44'}" class="w-11 h-11 rounded-full object-cover bg-slate-200">
+                            <div>
+                                <p class="font-bold text-slate-800 text-sm">${user.name}</p>
+                                <p id="user-list-status-${user.uid}" class="text-xs text-gray-400 font-medium">Offline</p>
+                            </div>
+                        </div>
+                    `;
+                    userRow.addEventListener("click", () => openChatBox(user));
+                    listDiv.appendChild(userRow);
+
+                    onValue(ref(rtdb, `status/${user.uid}`), (snap) => {
+                        const data = snap.val();
+                        const textEl = document.getElementById(`user-list-status-${user.uid}`);
+                        if (textEl && data) {
+                            textEl.innerText = data.status === "online" ? "Online" : "Offline";
+                            textEl.className = data.status === "online" ? "text-xs text-teal-600 font-bold" : "text-xs text-gray-400 font-medium";
+                        }
+                    });
+                });
+            });
+        }
+
+        function openChatBox(user) {
+            activeChatUserId = user.uid;
+            document.getElementById("no-chat-selected").classList.add("hidden");
+            document.getElementById("chat-window").classList.remove("hidden");
+            document.getElementById("chat-with-name").innerText = user.name;
+            
+            const headerAvatar = document.getElementById("chat-with-avatar");
+            headerAvatar.src = user.photo || "https://via.placeholder.com/44";
+            headerAvatar.classList.remove("hidden");
+
+            currentRoomId = myUID < user.uid ? `${myUID}_${user.uid}` : `${user.uid}_${myUID}`;
+
+            onValue(ref(rtdb, `status/${user.uid}`), (snap) => {
+                const data = snap.val();
+                document.getElementById("chat-with-status").innerText = data && data.status === "online" ? "অনলাইন আছেন" : "অফলাইন";
+            });
+
+            listenToRealtimeMessages();
+            listenToTypingIndicator();
+        }
+
+        // লাইভ টাইপিং সনাক্তকরণ
+        const messageInput = document.getElementById("message-input");
+        messageInput.addEventListener("input", () => {
+            if (!currentRoomId) return;
+            set(ref(rtdb, `typing/${currentRoomId}/${myUID}`), { isTyping: messageInput.value.length > 0 });
+        });
+
+        function listenToTypingIndicator() {
+            onValue(ref(rtdb, `typing/${currentRoomId}/${activeChatUserId}`), (snap) => {
+                const data = snap.val();
+                const indicator = document.getElementById("typing-indicator");
+                if (data && data.isTyping) {
+                    indicator.innerText = "টাইপ করছেন...";
+                    indicator.classList.remove("hidden");
+                } else {
+                    indicator.classList.add("hidden");
+                }
+            });
+        }
+
+        // মেসেজ পাঠানো
+        document.getElementById("send-btn").addEventListener("click", sendTextMessage);
+        async function sendTextMessage() {
+            const text = messageInput.value.trim();
+            if (!text || !currentRoomId) return;
+
+            messageInput.value = "";
+            set(ref(rtdb, `typing/${currentRoomId}/${myUID}`), { isTyping: false });
+
+            await addDoc(collection(db, `rooms/${currentRoomId}/messages`), {
+                senderId: myUID,
+                text: text,
+                type: "text",
+                timestamp: Date.now()
+            });
+        }
+
+        // মিডিয়া ফটো/ভিডিও ট্রান্সফার
+        document.getElementById("media-input").addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file || !currentRoomId) return;
+
+            const fileType = file.type.startsWith("image/") ? "image" : "video";
+            const mediaStorageRef = sRef(storage, `chats/${currentRoomId}/${Date.now()}_${file.name}`);
+            
+            await uploadBytes(mediaStorageRef, file);
+            const downloadUrl = await getDownloadURL(mediaStorageRef);
+
+            await addDoc(collection(db, `rooms/${currentRoomId}/messages`), {
+                senderId: myUID,
+                mediaUrl: downloadUrl,
+                type: fileType,
+                timestamp: Date.now()
+            });
+        });
+
+        // চ্যাট মেসেজ রিয়েল-টাইম রেন্ডারিং
+        function listenToRealtimeMessages() {
+            const q = query(collection(db, `rooms/${currentRoomId}/messages`), orderBy("timestamp", "asc"));
+            onSnapshot(q, (snapshot) => {
+                const container = document.getElementById("messages-container");
+                container.innerHTML = "";
+
+                snapshot.forEach((doc) => {
+                    const msg = doc.data();
+                    const isMe = msg.senderId === myUID;
+
+                    const wrapDiv = document.createElement("div");
+                    wrapDiv.className = `flex w-full ${isMe ? 'justify-end' : 'justify-start'}`;
+
+                    let content = "";
+                    if (msg.type === "text") {
+                        content = `<p class="text-sm leading-relaxed">${msg.text}</p>`;
+                    } else if (msg.type === "image") {
+                        content = `<img src="${msg.mediaUrl}" class="max-w-xs md:max-w-md rounded-lg shadow-md">`;
+                    } else if (msg.type === "video") {
+                        content = `<video src="${msg.mediaUrl}" controls class="max-w-xs md:max-w-md rounded-lg shadow-md"></video>`;
+                    }
+
+                    wrapDiv.innerHTML = `
+                        <div class="${isMe ? 'bg-teal-700 text-white rounded-br-none' : 'bg-white text-slate-800 rounded-bl-none'} p-3 rounded-2xl max-w-sm md:max-w-lg shadow-sm border border-slate-100">
+                            ${content}
+                        </div>
+                    `;
+                    container.appendChild(wrapDiv);
+                });
+                container.scrollTop = container.scrollHeight;
+            });
+        }
+
+        // অডিও/ভিডিও ক্যামেরা ইন্টারফেস ট্রিগার
+        const triggerCall = () => {
+            if(!activeChatUserId) return;
+            document.getElementById("call-user-name").innerText = document.getElementById("chat-with-name").innerText;
+            document.getElementById("call-status-text").innerText = "কল যুক্ত হচ্ছে...";
+            document.getElementById("call-screen").classList.remove("hidden");
+            
+            navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then((stream) => {
+                document.getElementById("local-video").srcObject = stream;
+            }).catch(err => console.log("ক্যামেরা/মাইক পাওয়া যায়নি।"));
+        };
+
+        document.getElementById("video-call-btn").addEventListener("click", triggerCall);
+        document.getElementById("audio-call-btn").addEventListener("click", triggerCall);
+
+        document.getElementById("end-call-btn").addEventListener("click", () => {
+            const localVideo = document.getElementById("local-video");
+            if (localVideo.srcObject) {
+                localVideo.srcObject.getTracks().forEach(track => track.stop());
+            }
+            document.getElementById("call-screen").classList.add("hidden");
+        });
+    </script>
+</body>
+</html>
